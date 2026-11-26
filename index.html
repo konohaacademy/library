@@ -125,6 +125,23 @@
     .stat-label { font-size: .75rem; color: var(--text-sub); margin-top: 2px; }
 
     #card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .jhf-note { grid-column: 1/-1; font-size: .85rem; color: var(--text-sub); background: #fff3e0; border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+    .dgk { background: linear-gradient(135deg, #283593, #5C6BC0); color: #fff; border-radius: 16px; padding: 16px; margin: 0 0 18px; }
+    .dgk .t { font-weight: 800; font-size: 1.05rem; }
+    .dgk .s { font-size: .82rem; opacity: .92; line-height: 1.6; margin-top: 4px; }
+    .dgk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 12px; }
+    .dgk-u { background: #fff; color: #222; border-radius: 12px; padding: 12px; }
+    .dgk-u .uh { font-weight: 800; font-size: .95rem; }
+    .dgk-u .um { font-size: .78rem; color: #666; margin-top: 2px; line-height: 1.5; }
+    .dgk-sub { margin-top: 8px; font-size: .85rem; font-weight: 700; }
+    .dgk-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .dgk-btns button { border: 0; border-radius: 10px; padding: 7px 11px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .dgk-btns .go { background: #283593; color: #fff; }
+    .dgk-btns .rp { background: #E8EAF6; color: #283593; }
+    .dg-ex { margin: 6px 0 2px; font-size: .8rem; color: #444; }
+    .dg-ex summary { cursor: pointer; font-weight: 700; color: #4527a0; }
+    .dg-ex li { line-height: 1.6; }
+    .dg-ex p { margin: 4px 0 0; line-height: 1.6; }
     .entry-card {
       background: #fff; border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
       transition: transform .18s, box-shadow .18s; display: flex; flex-direction: column; gap: 10px;
@@ -610,6 +627,13 @@
       <button class="filter-btn" style="--active-color:#37474f" onclick="setType('講義動画')" id="type-講義動画">🎥 講義動画</button>
       <button class="filter-btn" style="--active-color:#b71c1c" onclick="setType('YouTube付き')" id="type-YouTube付き">▶ YouTube付き</button>
     </div>
+    <!-- 形式：PDFのプリントか、フォームの単元テスト（問題ストックの中学の行・?action=chugaku）か（2026-11-26・塾長
+         「このはライブラリにもぜんぶ反映されるしくみ」。問題ストックに中学のフォームを足すと、何もしなくてもここに出る） -->
+    <div class="filter-row">
+      <span class="filter-label">形式</span>
+      <button class="filter-btn active" style="--active-color:#4527a0" onclick="setLibKind('pdf')" id="kind-pdf">📄 プリント（PDF）</button>
+      <button class="filter-btn" style="--active-color:#e65100" onclick="setLibKind('form')" id="kind-form">📝 Webテスト（その場で採点）</button>
+    </div>
     <div class="filter-row">
       <span class="filter-label">検索</span>
       <input class="search-input" type="text" id="search-input" placeholder="単元名で検索..." oninput="onSearchInput(this.value)">
@@ -858,7 +882,11 @@
       </label>
     </div>
   </div>
-  <main><div id="daigaku-grid" class="archive-card-grid" style="padding-top:0"></div></main>
+  <main>
+    <!-- 大学過去問ライブラリ（傾向レポート・そっくり問題）。まなびのテラスの action=libPublic から読む（klib.js・LibPublic.gs） -->
+    <div id="dg-klib"></div>
+    <div id="daigaku-grid" class="archive-card-grid" style="padding-top:0"></div>
+  </main>
 </div>
 
 <!-- ========== 三重県模試過去問タブ ========== -->
@@ -1090,6 +1118,8 @@
   </div>
 </footer>
 
+<!-- 大学過去問ライブラリの画面（tools/copy_klib.js が juken-plan/Student.html から写す）。下の本体より先に読む -->
+<script src="klib.js?v=1"></script>
 <script>
 // ====================================================
 //  CONFIG
@@ -1328,6 +1358,74 @@ function getFilteredEntries() {
 function setGrade(g)   { activeGrade = g;   _updateFilterBtns('grade', g); renderAll(); }
 function setSubject(s) { activeSubject = s; _updateFilterBtns('subj', s);  renderAll(); }
 function setType(t)    { activeType = t;    _updateFilterBtns('type', t);  renderAll(); }
+
+// ── 中学生の単元テスト（フォーム）。?action=chugaku（問題ストックの学年が「中」の行）──
+let libKind = 'pdf';            // 'pdf' プリント／'form' Webテスト
+let chugakuForms = null;        // 届くまで null
+let chugakuFetching = null;
+function setLibKind(k) {
+  libKind = k === 'form' ? 'form' : 'pdf';
+  _updateFilterBtns('kind', libKind);
+  if (libKind === 'form') loadChugakuForms();
+  renderAll();
+}
+function loadChugakuForms() {
+  if (chugakuFetching) return chugakuFetching;
+  if (!chugakuForms) {
+    const c = _listCacheGet('chugaku');
+    if (c) chugakuForms = c.data;
+  }
+  chugakuFetching = gasList('chugaku').then(d => {
+    const changed = JSON.stringify(d) !== JSON.stringify(chugakuForms);
+    chugakuForms = d;
+    if (changed && libKind === 'form') renderAll();
+  }).catch(e => {
+    console.warn('中学の単元テストを読めません', e);
+    if (!chugakuForms) { chugakuForms = []; if (libKind === 'form') renderAll(); }
+  }).finally(() => { chugakuFetching = null; });
+  return chugakuFetching;
+}
+/** 学年は全角（中１）で入っているので半角（中1）にそろえて比べる */
+function _jhGrade(g) { return String(g || '').normalize('NFKC'); }
+function getFilteredForms() {
+  return (chugakuForms || []).filter(e => {
+    if (activeGrade && _jhGrade(e.grade) !== activeGrade) return false;
+    if (activeSubject) {
+      const m = activeSubject.match(/^(.+?)\((.+)\)$/);   // 社会(地理) → 教科が社会で単元名に「地理」
+      if (m) { if (e.subject !== m[1] || !String(e.title).includes(m[2])) return false; }
+      else if (e.subject !== activeSubject && _parentSubject(e.subject) !== activeSubject) return false;
+    }
+    if (searchKeyword && !String(e.title).includes(searchKeyword)) return false;
+    return true;
+  });
+}
+function renderJhForms() {
+  const grid = document.getElementById('card-grid');
+  const emp  = document.getElementById('empty-state');
+  if (!chugakuForms) {
+    grid.style.display = 'grid'; emp.style.display = 'none';
+    grid.innerHTML = '<p style="color:var(--text-sub);padding:40px 0;text-align:center;grid-column:1/-1">読み込み中…</p>';
+    return;
+  }
+  const f = getFilteredForms();
+  if (!f.length) { grid.style.display = 'none'; emp.style.display = 'block'; return; }
+  grid.style.display = 'grid'; emp.style.display = 'none';
+  const isTeacher = localStorage.getItem('teacherMode') === '1';
+  grid.innerHTML = '<div class="jhf-note">📝 Googleフォームで解く単元テストです。送るとその場で点数と解説が出ます。' +
+    '塾生は「まなびのテラス」の単元テストのタブから開くと名前が自動で入り、結果が苦手の分析に使われます。</div>' +
+    f.map(e => `<div class="entry-card">
+      <div class="card-badges">
+        ${e.grade ? `<span class="badge badge-grade">${escHtml(_jhGrade(e.grade))}</span>` : ''}
+        ${e.subject ? `<span class="badge" style="background:#e8f5e9;color:#1b5e20">${escHtml(e.subject)}</span>` : ''}
+        <span class="badge" style="background:#fff3e0;color:#e65100">📝 Webテスト</span>
+      </div>
+      <div class="card-unit">${escHtml(e.title)}</div>
+      <div class="card-actions">
+        ${e.formUrl ? `<a class="btn-action btn-pdf" href="${escAttr(e.formUrl)}" target="_blank" rel="noopener">📝 問題を解く</a>` : ''}
+        ${isTeacher && e.adminUrl ? `<a class="btn-action" href="${escAttr(e.adminUrl)}" target="_blank" rel="noopener" style="background:#fff3e0;color:#bf360c">🔧 管理URL</a>` : ''}
+      </div>
+    </div>`).join('');
+}
 function onSearchInput(v) { searchKeyword = v.trim(); renderAll(); }
 function _updateFilterBtns(prefix, value) {
   document.querySelectorAll('[id^="' + prefix + '-"]').forEach(btn => {
@@ -1349,6 +1447,13 @@ function renderActiveTags() {
 function clearTag(i) { if (window._tagClears?.[i]) window._tagClears[i](); }
 
 function renderStats() {
+  if (libKind === 'form') {
+    const f = getFilteredForms();
+    document.getElementById('stat-total').textContent    = (chugakuForms || []).length;
+    document.getElementById('stat-filtered').textContent = f.length;
+    document.getElementById('stat-with-yt').textContent  = '—';
+    return;
+  }
   const f = getFilteredEntries();
   document.getElementById('stat-total').textContent    = allEntries.length;
   document.getElementById('stat-filtered').textContent = f.length;
@@ -1356,6 +1461,7 @@ function renderStats() {
 }
 
 function renderCards() {
+  if (libKind === 'form') { renderJhForms(); return; }
   const f    = getFilteredEntries();
   const grid = document.getElementById('card-grid');
   const emp  = document.getElementById('empty-state');
@@ -2182,6 +2288,7 @@ const ARCHIVE_FETCHERS = {
   },
   daigaku: async () => {
     daigakuEntries = await _archiveData('daigaku');
+    await loadKlibPub();   // 傾向レポート・そっくり問題・大問の構成（まなびのテラスの libPublic）。落ちても過去問は出す
     _buildDaigakuYears();
     _buildDaigakuSubjects();
     _buildDaigakuTopics();
@@ -2588,7 +2695,80 @@ function setDgFilter(key, val) {
   renderDaigakuCards();
 }
 
+// ── 大学過去問ライブラリ（傾向レポート・そっくり問題・過去問マスターの大問の構成）──
+// 中身はまなびのテラス（juken-plan）の action=libPublic（LibPublic.gs）。tools/kakomon_library.py・kakomon_sokkuri.py で
+// 足したものは、何もしなくても次に開いたときからここに出る。⚠ 画面（klib.js）は tools/copy_klib.js が写したもの。
+let klibPubList = null;   // { reports, sokkuri, exams }
+async function loadKlibPub() {
+  const c = _listCacheGet('klibpub', ARCHIVE_LOCAL_MAX_AGE);
+  if (c && c.data[0]) klibPubList = c.data[0];
+  if (typeof klibPub !== 'function') return;
+  const p = klibPub('list').then(r => {
+    if (!r || !r.ok) return;
+    const changed = JSON.stringify(r.data) !== JSON.stringify(klibPubList);
+    klibPubList = r.data;
+    _listCacheSet('klibpub', [r.data]);
+    if (changed && ARCHIVE_LOADED.daigaku) renderDaigakuCards();
+  }).catch(e => console.warn('大学過去問ライブラリを読めません', e));
+  if (!klibPubList) await p;   // しまったものが無いときだけ待つ
+}
+/** onclick="f('…')" の中に入れる文字（' と \ を逃がし、" と < は属性用に） */
+function _jsq(v) { return String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+function _sameUniv(a, b) {
+  a = String(a || '').replace(/\s/g, '').replace(/大学?$/, ''); b = String(b || '').replace(/\s/g, '').replace(/大学?$/, '');
+  return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0);
+}
+function _dgReportFor(e) {
+  return ((klibPubList && klibPubList.reports) || []).find(r => r.subject === e.subject && _sameUniv(r.univ, e.universityKey || e.university));
+}
+function renderDgKlib() {
+  const box = document.getElementById('dg-klib');
+  if (!box) return;
+  const L = klibPubList;
+  if (!L || typeof klibOpen !== 'function') { box.innerHTML = ''; return; }
+  const kw = (dgFilter.keyword || '').toLowerCase();
+  const pass = x => (!dgFilter.subject || x.subject === dgFilter.subject) && (!kw || String(x.univ).toLowerCase().includes(kw));
+  const by = {}, order = [];
+  const get = x => { const k = x.univ + '｜' + x.method; if (!by[k]) { by[k] = { univ: x.univ, method: x.method, subj: {} }; order.push(k); } return by[k]; };
+  (L.reports || []).filter(pass).forEach(r => { const g = get(r); (g.subj[r.subject] = g.subj[r.subject] || { sets: [] }).rep = r; });
+  (L.sokkuri || []).filter(pass).forEach(x => { const g = get(x); (g.subj[x.subject] = g.subj[x.subject] || { sets: [] }).sets.push(x); });
+  if (!order.length) { box.innerHTML = ''; return; }
+  const q = _jsq;
+  box.innerHTML = '<div class="dgk"><div class="t">📚 大学過去問ライブラリ：傾向レポート・そっくり問題</div>' +
+    '<div class="s">何年分もの過去問をまとめて分析した傾向レポート（問題の形・よく出る論点・難しさ・対策）と、本番と同じ形・難しさで塾が作った' +
+    'オリジナルのそっくり問題（その場で採点・1問ずつ解説・印刷用PDFつき）。1回分を通しでも、苦手な大問だけでも解けます。</div>' +
+    '<div class="dgk-grid">' + order.map(k => {
+      const g = by[k];
+      const subs = Object.keys(g.subj);
+      return '<div class="dgk-u"><div class="uh">' + escHtml(g.univ) + '　' + escHtml(g.method) + '</div>' + subs.map(sb => {
+        const x = g.subj[sb], rp = x.rep;
+        return '<div class="dgk-sub">' + escHtml(sb) + (rp ? '<span class="um" style="font-weight:400">　' + escHtml(rp.n) + '回分（' + escHtml(rp.years) + '年度）を分析</span>' : '') +
+          '</div>' + (rp ? '<div class="um">' + escHtml(rp.headline) + '</div>' : '') + '<div class="dgk-btns">' +
+          (rp ? `<button class="rp" onclick="klibOpen('${q(rp.id)}')">📖 傾向レポート</button>` : '') +
+          x.sets.map(s => `<button class="go" onclick="skqDirect('${q(s.id)}', [], '${q(g.univ)}', '${q(g.method)}', '${q(sb)}', '${q(rp ? rp.id : '')}')">✏️ ${escHtml(s.title)}（${escHtml(s.minutes)}分）</button>`).join('') +
+          '</div>';
+      }).join('') + '</div>';
+    }).join('') + '</div></div>';
+}
+/** 過去問のカードに添える：大問の構成・傾向（過去問マスター）と、その大学の傾向レポート */
+function _dgExamHtml(e) {
+  const ex = klibPubList && klibPubList.exams && klibPubList.exams[e.id];
+  const rp = _dgReportFor(e);
+  let h = '';
+  if (ex && (ex.parts.length || ex.trend)) {
+    h += '<details class="dg-ex"><summary>🧩 大問の構成と傾向' + (ex.minutes ? '（' + escHtml(ex.minutes) + '分' + (ex.full ? '・' + escHtml(ex.full) + '点' : '') + '）' : '') + '</summary>' +
+      (ex.parts.length ? '<ol style="margin:4px 0 0;padding-left:20px">' + ex.parts.map(p => '<li>' + escHtml(p.f) +
+        (p.q || p.full ? '（' + [p.q ? p.q + '問' : '', p.full ? p.full + '点' : ''].filter(Boolean).join('・') + '）' : '') + '</li>').join('') + '</ol>' : '') +
+      (ex.trend ? '<p>' + escHtml(ex.trend) + '</p>' : '') + '</details>';
+  }
+  if (rp && typeof klibOpen === 'function') {
+    h += `<button class="btn-action" style="background:#e8eaf6;color:#283593;margin-top:6px" onclick="klibOpen('${_jsq(rp.id)}')">📊 ${escHtml(rp.univ)}の傾向レポート・そっくり問題</button>`;
+  }
+  return h;
+}
+
 function renderDaigakuCards() {
+  renderDgKlib();
   const grid = document.getElementById('daigaku-grid');
   let f = [...daigakuEntries];
   if (dgFilter.subject)  f = f.filter(e => e.subject === dgFilter.subject);
@@ -2623,6 +2803,7 @@ function renderDaigakuCards() {
     ${e.problemUrl ? `<img class="card-thumb" src="${_driveThumb(e.problemUrl)}" loading="lazy" onerror="this.style.display='none'">` : ''}
     <div class="card-unit"${e.faculties && e.faculties.length ? ` title="学部: ${escAttr(e.faculties.join(' / '))}"` : ''}>${e.university}${e.difficulty ? ' ' + _starRatingHtml(e.difficulty) : ''}</div>
     ${_daigakuTopicsHtml(e)}
+    ${_dgExamHtml(e)}
     <div class="card-actions">
       ${e.problemUrl ? `<a class="btn-action btn-pdf" href="${e.problemUrl}" target="_blank" rel="noopener">📄 問題</a>` : ''}
       ${e.answerUrl  ? `<a class="btn-action btn-ans" href="${e.answerUrl}"  target="_blank" rel="noopener">✅ 解答</a>` : ''}
