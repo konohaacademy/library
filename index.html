@@ -138,6 +138,7 @@
     .dgk-btns button { border: 0; border-radius: 10px; padding: 7px 11px; font-size: .8rem; font-weight: 700; cursor: pointer; }
     .dgk-btns .go { background: #283593; color: #fff; }
     .dgk-btns .rp { background: #E8EAF6; color: #283593; }
+    .dgk-btns .pdf { border-radius: 10px; padding: 7px 11px; font-size: .8rem; font-weight: 700; background: #E8F5E9; color: #1B5E20; text-decoration: none; }
     .dg-ex { margin: 6px 0 2px; font-size: .8rem; color: #444; }
     .dg-ex summary { cursor: pointer; font-weight: 700; color: #4527a0; }
     .dg-ex li { line-height: 1.6; }
@@ -1119,7 +1120,7 @@
 </footer>
 
 <!-- 大学過去問ライブラリの画面（tools/copy_klib.js が juken-plan/Student.html から写す）。下の本体より先に読む -->
-<script src="klib.js?v=1"></script>
+<script src="klib.js?v=2"></script>
 <script>
 // ====================================================
 //  CONFIG
@@ -2745,7 +2746,8 @@ function renderDgKlib() {
         return '<div class="dgk-sub">' + escHtml(sb) + (rp ? '<span class="um" style="font-weight:400">　' + escHtml(rp.n) + '回分（' + escHtml(rp.years) + '年度）を分析</span>' : '') +
           '</div>' + (rp ? '<div class="um">' + escHtml(rp.headline) + '</div>' : '') + '<div class="dgk-btns">' +
           (rp ? `<button class="rp" onclick="klibOpen('${q(rp.id)}')">📖 傾向レポート</button>` : '') +
-          x.sets.map(s => `<button class="go" onclick="skqDirect('${q(s.id)}', [], '${q(g.univ)}', '${q(g.method)}', '${q(sb)}', '${q(rp ? rp.id : '')}')">✏️ ${escHtml(s.title)}（${escHtml(s.minutes)}分）</button>`).join('') +
+          x.sets.map(s => `<button class="go" onclick="skqDirect('${q(s.id)}', [], '${q(g.univ)}', '${q(g.method)}', '${q(sb)}', '${q(rp ? rp.id : '')}')">✏️ ${escHtml(s.title)}（${escHtml(s.minutes)}分）</button>` +
+            (s.pdf ? `<a class="pdf" href="${escHtml(s.pdf)}" target="_blank" rel="noopener">🖨 ${escHtml(s.title.replace(/^そっくり問題\s*/, ''))}の印刷用PDF</a>` : '')).join('') +
           '</div>';
       }).join('') + '</div>';
     }).join('') + '</div></div>';
