@@ -593,6 +593,7 @@
   <button class="tab-btn" onclick="switchTab('kakomon')">📋 定期テスト過去問</button>
   <button class="tab-btn" onclick="switchTab('eiken')">🏆 英検過去問</button>
   <button class="tab-btn" onclick="switchTab('daigaku')">🎓 大学入試過去問</button>
+  <button class="tab-btn" onclick="switchTab('ichitai')">📘 1対1対応の演習</button>
   <button class="tab-btn" onclick="switchTab('moshi')">📝 三重県模試過去問</button>
   <button class="tab-btn" onclick="switchTab('koritsu')">🏫 三重公立高校入試DB</button>
   <button class="tab-btn teacher-tab" onclick="switchTab('builder')" style="display:none">✏️ テスト作成</button>
@@ -891,6 +892,9 @@
 </div>
 
 <!-- ========== 三重県模試過去問タブ ========== -->
+<!-- ========== 1対1対応の演習（ichitai.js・ichitai/）========== -->
+<div class="tab-panel" id="tab-ichitai"><div id="ich-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
+
 <div class="tab-panel" id="tab-moshi">
   <div class="archive-filter">
     <div class="filter-row">
@@ -1199,7 +1203,7 @@ const ARCHIVE_CONFIG = {
 // ====================================================
 //  TAB NAVIGATION
 // ====================================================
-const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','moshi','koritsu','builder','manager'];
+const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','ichitai','moshi','koritsu','builder','manager'];
 
 function switchTab(tab, updateHash = true) {
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', TAB_ORDER[i] === tab));
@@ -1210,6 +1214,7 @@ function switchTab(tab, updateHash = true) {
   if (tab === 'koukou')  loading = initKoukou();
   if (tab === 'kakomon' || tab === 'eiken' || tab === 'daigaku' || tab === 'moshi' || tab === 'koritsu') loading = initArchive(tab);
   if (tab === 'video')   loading = initVideo();
+  if (tab === 'ichitai') loading = initIchitai();
 
   // URLに残す。塾から「#video を開いて」と案内できるようにするため。
   // 講師タブはURLに出さない（リンクを踏んだだけで開けるようにはしない）。
@@ -1256,6 +1261,18 @@ function _loadScript(src) {
     });
   }
   return _scriptLoads[src];
+}
+// 1対1対応の演習：初めて開いたときに一覧（ichitai/data.js）と画面（ichitai.js）を読む
+let _ichitaiMounted = false;
+function initIchitai() {
+  if (_ichitaiMounted) return null;
+  return Promise.all([_loadScript('ichitai/data.js?v=1'), _loadScript('ichitai.js?v=1')]).then(() => {
+    _ichitaiMounted = true;
+    window.IchitaiApp.mount();
+  }).catch(err => {
+    const r = document.getElementById('ich-root');
+    if (r) r.innerHTML = '<div style="text-align:center;color:#c62828;padding:40px 0">読み込めませんでした。「↺ 更新」を押してください。</div>';
+  });
 }
 function ensurePdfLib() { return window.PDFLib ? Promise.resolve() : _loadScript('https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'); }
 function ensureMarked() { return window.marked ? Promise.resolve() : _loadScript('https://unpkg.com/marked@15.0.0/marked.min.js'); }
