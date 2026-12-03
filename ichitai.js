@@ -8,7 +8,7 @@
   'use strict';
   const BASE = 'ichitai/';
   const LS = 'ichitai.v1';
-  const st = { book: null, chap: '', type: 'all', lv: '', grp: '', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], type: 'both', n: 6 }, pdf: null };
+  const st = { book: null, chap: '', type: 'all', lv: '', grp: '', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], bks: [], type: 'both', n: 6 }, pdf: null };
 
   function load() {
     try { const v = JSON.parse(localStorage.getItem(LS) || '{}'); if (v.sel) st.sel = v.sel; if (v.book) st.book = v.book; if (v.rndCfg) st.rndCfg = Object.assign(st.rndCfg, v.rndCfg); } catch (e) {}
@@ -20,6 +20,9 @@
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const books = () => window.ICHITAI_DATA || [];
   const bookOf = id => books().find(b => b.id === id) || books()[0];
+  // 分野「すべて」：全冊をまとめて見る・ランダムセットを全分野から作る（2026-12-03・塾長）
+  const ALL = 'all';
+  const curBooks = () => st.book === ALL ? books() : [bookOf(st.book)];
   const img = (b, kind, f, part) => BASE + b + '/' + kind + f + '-' + part + '.png';
   const key = (b, kind, f) => b + ':' + kind + ':' + f;
   const fullTitle = it => it.title + (it.sub ? '／' + it.sub : '');
@@ -121,7 +124,7 @@
     const root = document.getElementById('ich-root');
     if (!root) return;
     if (!books().length) { root.innerHTML = '<div class="ich-empty">読み込めませんでした。上の「↺ 更新」を押してください。</div>'; return; }
-    if (!bookOf(st.book) || !books().some(b => b.id === st.book)) st.book = books()[0].id;
+    if (st.book !== ALL && !books().some(b => b.id === st.book)) st.book = books()[0].id;
     root.innerHTML = '<div id="ich-top"></div><div id="ich-bar" class="ich-bar"></div><div id="ich-extra"></div><div id="ich-list"></div>' +
       '<div class="ich-src">問題・解説：『大学への数学 1対1対応の演習』（東京出版）より。塾の生徒の学習用です。</div>';
     renderTop();
@@ -130,26 +133,27 @@
   }
 
   function renderTop() {
-    const b = bookOf(st.book);
-    const total = b.chapters.reduce((s, c) => s + c.items.length, 0);
+    const bs = curBooks(), all = st.book === ALL;
+    const total = bs.reduce((s, b) => s + b.chapters.reduce((t, c) => t + c.items.length, 0), 0);
     let h = '<div class="ich-head"><h2>📘 1対1対応の演習</h2>' +
       '<p>問題だけを見て解き、解き終わったら「解説を見る」「解答を見る」を押します。演習題の「ヒント」は困ったときに。' +
       'チェックを付けた問題や、単元から選ぶ「ランダムセット」を、印刷用のPDFにできます（問題のPDFと解答のPDFは別々）。</p>';
-    h += '<div class="ich-row"><span class="ich-lab">分野</span>' + books().map(x =>
-      '<button class="ich-chip' + (x.id === b.id ? ' on' : '') + '" data-ich="book" data-v="' + esc(x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>';
+    h += '<div class="ich-row"><span class="ich-lab">分野</span><button class="ich-chip' + (all ? ' on' : '') + '" data-ich="book" data-v="' + ALL + '">すべて</button>' + books().map(x =>
+      '<button class="ich-chip' + (!all && x.id === bs[0].id ? ' on' : '') + '" data-ich="book" data-v="' + esc(x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>';
     h += '<div class="ich-row"><span class="ich-lab">単元</span><button class="ich-chip' + (!st.chap ? ' on' : '') + '" data-ich="chap" data-v="">すべて<small>' + total + '</small></button>' +
-      b.chapters.map(c => '<button class="ich-chip' + (st.chap === c.name ? ' on' : '') + '" data-ich="chap" data-v="' + esc(c.name) + '">' + esc(c.name) + '<small>' + c.items.length + '</small></button>').join('') + '</div>';
+      (all ? '<span class="ich-lab" style="min-width:0">（分野を1つ選ぶと単元で絞れます）</span>' :
+        bs[0].chapters.map(c => '<button class="ich-chip' + (st.chap === c.name ? ' on' : '') + '" data-ich="chap" data-v="' + esc(c.name) + '">' + esc(c.name) + '<small>' + c.items.length + '</small></button>').join('')) + '</div>';
     h += '<div class="ich-row"><span class="ich-lab">種類</span>' + [['all', '例題と演習題'], ['ex', '例題だけ'], ['en', '演習題だけ']].map(t =>
       '<button class="ich-chip' + (st.type === t[0] ? ' on' : '') + '" data-ich="type" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
     // 難易度（演習題の印）・大学のくくり：この分野・単元の中の数を添える
     const cnt = { lv: { A: 0, B: 0, C: 0 }, g: {} };
-    b.chapters.forEach(c => {
+    bs.forEach(b => b.chapters.forEach(c => {
       if (st.chap && c.name !== st.chap) return;
       c.items.forEach(it => {
         lvLetters(it.en.lv).forEach(l => { cnt.lv[l]++; });
         ['ex', 'en'].forEach(k => (partOf(it, k).g || []).forEach(g => { cnt.g[g] = (cnt.g[g] || 0) + 1; }));
       });
-    });
+    }));
     h += '<div class="ich-row"><span class="ich-lab">難易度</span><button class="ich-chip' + (!st.lv ? ' on' : '') + '" data-ich="lv" data-v="">すべて</button>' +
       ['A', 'B', 'C'].filter(l => cnt.lv[l]).map(l => '<button class="ich-chip' + (st.lv === l ? ' on' : '') + '" data-ich="lv" data-v="' + l + '">' + l + ' ' + LV_NAME[l] + '<small>' + cnt.lv[l] + '</small></button>').join('') +
       '<span class="ich-lab" style="min-width:0">（演習題の印）</span></div>';
@@ -187,16 +191,15 @@
   }
 
   function visibleEntries() {
-    const b = bookOf(st.book);
     const q = st.q.trim();
     const out = [];
-    b.chapters.forEach(c => {
+    curBooks().forEach(b => b.chapters.forEach(c => {
       if (st.chap && c.name !== st.chap) return;
       c.items.forEach(it => {
         if (!itemMatches(c, it, q)) return;
         ['ex', 'en'].forEach(kind => { if (partOk(it, kind, st.type)) out.push({ b, c, it, kind }); });
       });
-    });
+    }));
     return out;
   }
 
@@ -226,10 +229,9 @@
   }
 
   function renderList() {
-    const b = bookOf(st.book);
     const q = st.q.trim();
     let h = '', any = false;
-    b.chapters.forEach(c => {
+    curBooks().forEach(b => b.chapters.forEach(c => {
       if (st.chap && c.name !== st.chap) return;
       const items = c.items.filter(it => itemMatches(c, it, q) && ['ex', 'en'].some(k => partOk(it, k, st.type)));
       if (!items.length) return;
@@ -240,7 +242,7 @@
         ['ex', 'en'].forEach(k => { if (partOk(it, k, st.type)) h += partHtml(b, c, it, k); });
         h += '</div>';
       });
-    });
+    }));
     document.getElementById('ich-list').innerHTML = any ? h : '<div class="ich-empty">当てはまる問題がありません。</div>';
     renderBar();   // 「すべて選択」は表示中の問題で決まるので、一覧が変わったら作り直す
   }
@@ -256,12 +258,15 @@
 
   // ---------- ランダムセット ----------
   function renderRnd() {
-    const b = bookOf(st.book);
-    const cfg = st.rndCfg;
-    const chs = cfg.chaps.filter(n => b.chapters.some(c => c.name === n));
-    let h = '<div class="ich-panel"><h3>🎲 ランダムセット（' + esc(b.name) + '）</h3>' +
-      '<div class="ich-row"><span class="ich-lab">単元</span>' + b.chapters.map(c =>
-        '<button class="ich-chip' + (chs.indexOf(c.name) >= 0 ? ' on' : '') + '" data-ich="rnd-chap" data-v="' + esc(c.name) + '">' + esc(c.name) + '</button>').join('') + '</div>' +
+    const cfg = st.rndCfg, all = st.book === ALL;
+    const b = all ? null : bookOf(st.book);
+    const chs = all ? [] : cfg.chaps.filter(n => b.chapters.some(c => c.name === n));
+    const bks = (cfg.bks || []).filter(id => books().some(x => x.id === id));
+    let h = '<div class="ich-panel"><h3>🎲 ランダムセット（' + (all ? 'すべての分野' : esc(b.name)) + '）</h3>' +
+      (all ? '<div class="ich-row"><span class="ich-lab">分野</span>' + books().map(x =>
+        '<button class="ich-chip' + (bks.indexOf(x.id) >= 0 ? ' on' : '') + '" data-ich="rnd-bk" data-v="' + esc(x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>'
+      : '<div class="ich-row"><span class="ich-lab">単元</span>' + b.chapters.map(c =>
+        '<button class="ich-chip' + (chs.indexOf(c.name) >= 0 ? ' on' : '') + '" data-ich="rnd-chap" data-v="' + esc(c.name) + '">' + esc(c.name) + '</button>').join('') + '</div>') +
       '<div class="ich-row"><span class="ich-lab">種類</span>' + [['both', '例題と演習題'], ['ex', '例題だけ'], ['en', '演習題だけ']].map(t =>
         '<button class="ich-chip' + (cfg.type === t[0] ? ' on' : '') + '" data-ich="rnd-type" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
       '<div class="ich-row"><span class="ich-lab">問題数</span>' + [3, 4, 5, 6, 8, 10, 12].map(n =>
@@ -269,9 +274,9 @@
       '<div class="ich-row"><button class="ich-btn warm" data-ich="rnd-make">🎲 ' + (st.rnd ? '作り直す' : 'セットを作る') + '</button>' +
       '<button class="ich-btn sub" data-ich="rnd-close">閉じる</button></div>' +
       ((st.lv || st.grp) ? '<div class="ich-note" style="color:#e65100">上の絞り込み（' + esc([st.lv ? '難易度 ' + st.lv + ' ' + LV_NAME[st.lv] : '', st.grp].filter(Boolean).join('・')) + '）に合う問題から選びます。' + (st.lv ? '難易度で絞ると演習題だけになります。' : '') + '</div>' : '') +
-      '<div class="ich-note">単元を選ばなければ、この分野の全部から選びます。同じ番号の例題と演習題は同じセットに入れません（似た問題が並ばないように）。</div>';
+      '<div class="ich-note">' + (all ? '分野を選ばなければ、全分野（数学Ⅰ〜C）から選びます。複数選べます。' : '単元を選ばなければ、この分野の全部から選びます。') + '同じ番号の例題と演習題は同じセットに入れません（似た問題が並ばないように）。</div>';
     if (st.rnd && st.rnd.length) {
-      h += '<ol class="ich-list">' + st.rnd.map((e, i) => '<li><b>' + (i + 1) + '</b><span>' + esc(e.c.name) + '　' + (e.kind === 'ex' ? '例題' : '演習題') + e.it.no + '　' + esc(fullTitle(e.it)) + '</span></li>').join('') + '</ol>' +
+      h += '<ol class="ich-list">' + st.rnd.map((e, i) => '<li><b>' + (i + 1) + '</b><span>' + (all ? esc(e.b.name) + '・' : '') + esc(e.c.name) + '　' + (e.kind === 'ex' ? '例題' : '演習題') + e.it.no + '　' + esc(fullTitle(e.it)) + '</span></li>').join('') + '</ol>' +
         '<div class="ich-row"><button class="ich-btn" data-ich="rnd-pdf" data-v="q">🖨 問題PDF</button><button class="ich-btn sub" data-ich="rnd-pdf" data-v="a">📖 解答PDF</button>' +
         '<button class="ich-btn sub" data-ich="rnd-pick">この問題を「選んだ問題」に入れる</button></div>';
     }
@@ -280,26 +285,27 @@
   }
 
   function makeRandom() {
-    const b = bookOf(st.book);
-    const cfg = st.rndCfg;
-    const chs = cfg.chaps.filter(n => b.chapters.some(c => c.name === n));
+    const cfg = st.rndCfg, all = st.book === ALL;
+    const bks = (cfg.bks || []).filter(id => books().some(x => x.id === id));
+    const bs = all ? books().filter(x => !bks.length || bks.indexOf(x.id) >= 0) : [bookOf(st.book)];
+    const chs = all ? [] : cfg.chaps.filter(n => bs[0].chapters.some(c => c.name === n));
     const pool = [];
-    b.chapters.forEach(c => {
+    bs.forEach(b => b.chapters.forEach(c => {
       if (chs.length && chs.indexOf(c.name) < 0) return;
       c.items.forEach(it => {
         ['ex', 'en'].forEach(kind => { if (partOk(it, kind, cfg.type === 'both' ? 'all' : cfg.type)) pool.push({ b, c, it, kind }); });
       });
-    });
+    }));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const used = {}, out = [];
     for (const e of pool) {
       if (out.length >= cfg.n) break;
-      if (used[e.it.f]) continue;
-      used[e.it.f] = 1;
+      if (used[e.b.id + e.it.f]) continue;   // 同じ番号の例題と演習題を並べない（分野ちがいの同じ番号は別もの）
+      used[e.b.id + e.it.f] = 1;
       out.push(e);
     }
     // 本の順に並べる（易しい順に近い）
-    const order = e => b.chapters.indexOf(e.c) * 1000 + Number(e.it.f) * 2 + (e.kind === 'en' ? 1 : 0);
+    const order = e => books().indexOf(e.b) * 100000 + e.b.chapters.indexOf(e.c) * 1000 + Number(e.it.f) * 2 + (e.kind === 'en' ? 1 : 0);
     out.sort((x, y) => order(x) - order(y));
     st.rnd = out;
   }
@@ -524,6 +530,11 @@
     else if (a === 'rnd-chap') {
       const i = st.rndCfg.chaps.indexOf(v);
       if (i >= 0) st.rndCfg.chaps.splice(i, 1); else st.rndCfg.chaps.push(v);
+      save(); renderRnd();
+    } else if (a === 'rnd-bk') {
+      st.rndCfg.bks = st.rndCfg.bks || [];
+      const i = st.rndCfg.bks.indexOf(v);
+      if (i >= 0) st.rndCfg.bks.splice(i, 1); else st.rndCfg.bks.push(v);
       save(); renderRnd();
     } else if (a === 'rnd-type') { st.rndCfg.type = v; save(); renderRnd(); }
     else if (a === 'rnd-n') { st.rndCfg.n = Number(v); save(); renderRnd(); }
