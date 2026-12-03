@@ -8,7 +8,7 @@
   'use strict';
   const BASE = 'ichitai/';
   const LS = 'ichitai.v1';
-  const st = { book: null, chap: '', type: 'all', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], type: 'both', n: 6 }, pdf: null };
+  const st = { book: null, chap: '', type: 'all', lv: '', grp: '', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], type: 'both', n: 6 }, pdf: null };
 
   function load() {
     try { const v = JSON.parse(localStorage.getItem(LS) || '{}'); if (v.sel) st.sel = v.sel; if (v.book) st.book = v.book; if (v.rndCfg) st.rndCfg = Object.assign(st.rndCfg, v.rndCfg); } catch (e) {}
@@ -24,9 +24,28 @@
   const key = (b, kind, f) => b + ':' + kind + ':' + f;
   const fullTitle = it => it.title + (it.sub ? '／' + it.sub : '');
   // 難易度の印（A*o など）：A 基本・B 標準・C 発展、* と o の数で手間の目安
+  const LV_NAME = { A: '基本', B: '標準', C: '発展' };
+  const lvLetters = lv => Array.from(new Set(String(lv || '').replace(/[^ABC]/g, '').split(''))).filter(Boolean);
   function lvHtml(lv) {
     if (!lv) return '';
-    return '<span class="ich-lv" title="難易度（本の印）：A 基本・B 標準・C 発展。＊やoが多いほど手間がかかる">' + esc(lv) + '</span>';
+    const ls = lvLetters(lv);
+    return '<span class="ich-lv lv' + (ls[ls.length - 1] || '') + '" title="難易度（本の印）：A 基本・B 標準・C 発展。＊やoが多いほど手間がかかる。小問ごとに印が並ぶこともある">' +
+      esc(ls.map(l => l + ' ' + LV_NAME[l]).join('・')) + '<small>' + esc(lv) + '</small></span>';
+  }
+  const partOf = (it, kind) => kind === 'ex' ? it.ex : it.en;
+  // 種類・難易度・大学のくくりの絞り込みに合う問題か（難易度の印は演習題にしかない）
+  function partOk(it, kind, type) {
+    if (type === 'ex' && kind !== 'ex') return false;
+    if (type === 'en' && kind !== 'en') return false;
+    if (st.lv && (kind !== 'en' || lvLetters(it.en.lv).indexOf(st.lv) < 0)) return false;
+    if (st.grp && (partOf(it, kind).g || []).indexOf(st.grp) < 0) return false;
+    return true;
+  }
+  function uniHtml(p) {
+    const us = p.u || [];
+    if (!us.length) return '';
+    return '<div class="ich-unis">🏫 ' + us.map(u => '<button class="ich-uni" data-ich="uq" data-v="' + esc(u) + '" title="この大学の問題をさがす">' + esc(u) + '</button>').join('') +
+      (p.g || []).map(g => '<button class="ich-grp" data-ich="grp" data-v="' + esc(g) + '" title="このくくりで絞り込む">' + esc(g) + '</button>').join('') + '</div>';
   }
 
   // ---------- 画面 ----------
@@ -58,7 +77,12 @@
 .ich-tag{font-size:.72rem;font-weight:700;border-radius:6px;padding:2px 8px;color:#fff;background:#1565C0}
 .ich-tag.en{background:#2e7d32}
 .ich-name{font-weight:700;font-size:.95rem}
-.ich-lv{font-size:.72rem;border:1px solid #a5d6a7;color:#2e7d32;border-radius:6px;padding:1px 6px;font-family:monospace}
+.ich-lv{font-size:.72rem;border:1px solid #a5d6a7;color:#2e7d32;border-radius:6px;padding:1px 6px;font-weight:700}
+.ich-lv small{font-family:monospace;font-weight:400;margin-left:4px;opacity:.75}
+.ich-lv.lvB{border-color:#ffcc80;color:#e65100}.ich-lv.lvC{border-color:#ef9a9a;color:#c62828}
+.ich-unis{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.75rem;color:#718096;margin:-2px 0 8px}
+.ich-uni{border:1px solid #cbd5e0;background:#f7fafc;border-radius:6px;padding:1px 7px;font-size:.74rem;cursor:pointer;font-family:inherit;color:#2d3748}
+.ich-grp{border:none;background:#ede7f6;color:#5e35b1;border-radius:6px;padding:2px 7px;font-size:.7rem;cursor:pointer;font-family:inherit;font-weight:700}
 .ich-pick{margin-left:auto;font-size:.8rem;color:#4a5568;display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
 .ich-pick input{width:18px;height:18px}
 .ich-img{display:block;width:100%;max-width:820px;height:auto;margin:0 auto;background:#fff}
@@ -116,6 +140,21 @@
       b.chapters.map(c => '<button class="ich-chip' + (st.chap === c.name ? ' on' : '') + '" data-ich="chap" data-v="' + esc(c.name) + '">' + esc(c.name) + '<small>' + c.items.length + '</small></button>').join('') + '</div>';
     h += '<div class="ich-row"><span class="ich-lab">種類</span>' + [['all', '例題と演習題'], ['ex', '例題だけ'], ['en', '演習題だけ']].map(t =>
       '<button class="ich-chip' + (st.type === t[0] ? ' on' : '') + '" data-ich="type" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+    // 難易度（演習題の印）・大学のくくり：この分野・単元の中の数を添える
+    const cnt = { lv: { A: 0, B: 0, C: 0 }, g: {} };
+    b.chapters.forEach(c => {
+      if (st.chap && c.name !== st.chap) return;
+      c.items.forEach(it => {
+        lvLetters(it.en.lv).forEach(l => { cnt.lv[l]++; });
+        ['ex', 'en'].forEach(k => (partOf(it, k).g || []).forEach(g => { cnt.g[g] = (cnt.g[g] || 0) + 1; }));
+      });
+    });
+    h += '<div class="ich-row"><span class="ich-lab">難易度</span><button class="ich-chip' + (!st.lv ? ' on' : '') + '" data-ich="lv" data-v="">すべて</button>' +
+      ['A', 'B', 'C'].filter(l => cnt.lv[l]).map(l => '<button class="ich-chip' + (st.lv === l ? ' on' : '') + '" data-ich="lv" data-v="' + l + '">' + l + ' ' + LV_NAME[l] + '<small>' + cnt.lv[l] + '</small></button>').join('') +
+      '<span class="ich-lab" style="min-width:0">（演習題の印）</span></div>';
+    const gs = (window.ICHITAI_GROUPS || []).filter(g => cnt.g[g] || st.grp === g);
+    h += '<div class="ich-row"><span class="ich-lab">大学</span><button class="ich-chip' + (!st.grp ? ' on' : '') + '" data-ich="grp" data-v="">すべて</button>' +
+      gs.map(g => '<button class="ich-chip' + (st.grp === g ? ' on' : '') + '" data-ich="grp" data-v="' + esc(g) + '">' + esc(g) + '<small>' + (cnt.g[g] || 0) + '</small></button>').join('') + '</div>';
     h += '<div class="ich-row"><span class="ich-lab">検索</span><input class="ich-search" id="ich-q" type="search" placeholder="例：二重根号　内接円　箱ひげ図　京都産業大" value="' + esc(st.q) + '"></div></div>';
     document.getElementById('ich-top').innerHTML = h;
     const q = document.getElementById('ich-q');
@@ -142,7 +181,7 @@
 
   function itemMatches(c, it, q) {
     if (!q) return true;
-    const hay = norm(c.name + fullTitle(it) + it.ex.t + it.en.t + '例題' + it.no + '演習題' + it.no);
+    const hay = norm(c.name + fullTitle(it) + it.ex.t + it.en.t + (it.ex.u || []).join('') + (it.en.u || []).join('') + '例題' + it.no + '演習題' + it.no);
     return q.split(/[\s　]+/).filter(Boolean).every(w => hay.indexOf(norm(w)) >= 0);
   }
 
@@ -154,8 +193,7 @@
       if (st.chap && c.name !== st.chap) return;
       c.items.forEach(it => {
         if (!itemMatches(c, it, q)) return;
-        if (st.type !== 'en') out.push({ b, c, it, kind: 'ex' });
-        if (st.type !== 'ex') out.push({ b, c, it, kind: 'en' });
+        ['ex', 'en'].forEach(kind => { if (partOk(it, kind, st.type)) out.push({ b, c, it, kind }); });
       });
     });
     return out;
@@ -169,7 +207,7 @@
     let h = '<div class="ich-part" id="ich-' + esc(k.replace(/:/g, '-')) + '"><div class="ich-ttl">' +
       '<span class="ich-tag' + (isEx ? '' : ' en') + '">' + (isEx ? '例題' : '演習題') + ' ' + it.no + '</span>' +
       '<span class="ich-name">' + esc(fullTitle(it)) + '</span>' + (isEx ? '' : lvHtml(it.en.lv)) +
-      '<label class="ich-pick"><input type="checkbox" data-ich="pick" data-v="' + esc(k) + '"' + (on ? ' checked' : '') + '><span>PDFに入れる</span></label></div>';
+      '<label class="ich-pick"><input type="checkbox" data-ich="pick" data-v="' + esc(k) + '"' + (on ? ' checked' : '') + '><span>PDFに入れる</span></label></div>' + uniHtml(partOf(it, kind));
     const q = isEx ? it.ex.q : it.en.q;
     h += '<a class="ich-zoom" href="' + img(b.id, kind, it.f, 'q') + '" target="_blank" rel="noopener" title="押すと大きく開きます"><img class="ich-img" loading="lazy" alt="' + (isEx ? '例題' : '演習題') + it.no + ' ' + esc(fullTitle(it)) + '" src="' + img(b.id, kind, it.f, 'q') + '"' + (q ? ' width="' + q[0] + '" height="' + q[1] + '"' : '') + '></a>';
     h += '<div class="ich-acts">';
@@ -192,14 +230,13 @@
     let h = '', any = false;
     b.chapters.forEach(c => {
       if (st.chap && c.name !== st.chap) return;
-      const items = c.items.filter(it => itemMatches(c, it, q));
+      const items = c.items.filter(it => itemMatches(c, it, q) && ['ex', 'en'].some(k => partOk(it, k, st.type)));
       if (!items.length) return;
       any = true;
       h += '<div class="ich-chap">' + esc(b.name) + '　' + esc(c.name) + '</div>';
       items.forEach(it => {
         h += '<div class="ich-card">';
-        if (st.type !== 'en') h += partHtml(b, c, it, 'ex');
-        if (st.type !== 'ex') h += partHtml(b, c, it, 'en');
+        ['ex', 'en'].forEach(k => { if (partOk(it, k, st.type)) h += partHtml(b, c, it, k); });
         h += '</div>';
       });
     });
@@ -230,6 +267,7 @@
         '<button class="ich-chip' + (cfg.n === n ? ' on' : '') + '" data-ich="rnd-n" data-v="' + n + '">' + n + '問</button>').join('') + '</div>' +
       '<div class="ich-row"><button class="ich-btn warm" data-ich="rnd-make">🎲 ' + (st.rnd ? '作り直す' : 'セットを作る') + '</button>' +
       '<button class="ich-btn sub" data-ich="rnd-close">閉じる</button></div>' +
+      ((st.lv || st.grp) ? '<div class="ich-note" style="color:#e65100">上の絞り込み（' + esc([st.lv ? '難易度 ' + st.lv + ' ' + LV_NAME[st.lv] : '', st.grp].filter(Boolean).join('・')) + '）に合う問題から選びます。' + (st.lv ? '難易度で絞ると演習題だけになります。' : '') + '</div>' : '') +
       '<div class="ich-note">単元を選ばなければ、この分野の全部から選びます。同じ番号の例題と演習題は同じセットに入れません（似た問題が並ばないように）。</div>';
     if (st.rnd && st.rnd.length) {
       h += '<ol class="ich-list">' + st.rnd.map((e, i) => '<li><b>' + (i + 1) + '</b><span>' + esc(e.c.name) + '　' + (e.kind === 'ex' ? '例題' : '演習題') + e.it.no + '　' + esc(fullTitle(e.it)) + '</span></li>').join('') + '</ol>' +
@@ -248,8 +286,7 @@
     b.chapters.forEach(c => {
       if (chs.length && chs.indexOf(c.name) < 0) return;
       c.items.forEach(it => {
-        if (cfg.type !== 'en') pool.push({ b, c, it, kind: 'ex' });
-        if (cfg.type !== 'ex') pool.push({ b, c, it, kind: 'en' });
+        ['ex', 'en'].forEach(kind => { if (partOk(it, kind, cfg.type === 'both' ? 'all' : cfg.type)) pool.push({ b, c, it, kind }); });
       });
     });
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -450,6 +487,16 @@
     if (a === 'book') { st.book = v; st.chap = ''; st.rnd = null; st.rndCfg.chaps = []; save(); renderTop(); renderList(); if (document.querySelector('#ich-extra .ich-panel')) renderRnd(); }
     else if (a === 'chap') { st.chap = v; renderTop(); renderList(); }
     else if (a === 'type') { st.type = v; renderTop(); renderList(); }
+    else if (a === 'lv' || a === 'grp') {
+      st[a] = st[a] === v && v ? '' : v;   // 同じ札をもう一度押すと外す
+      renderTop(); renderList();
+      if (document.querySelector('#ich-extra .ich-panel')) renderRnd();
+      if (a === 'grp' && t.classList.contains('ich-grp')) document.getElementById('ich-top').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    else if (a === 'uq') {
+      st.q = v; renderTop(); renderList();
+      document.getElementById('ich-top').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
     else if (a === 'tg') {
       const p = t.getAttribute('data-p');
       st.open[v] = st.open[v] || {};
