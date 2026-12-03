@@ -1266,7 +1266,7 @@ function _loadScript(src) {
 let _ichitaiMounted = false;
 function initIchitai() {
   if (_ichitaiMounted) return null;
-  return Promise.all([_loadScript('ichitai/data.js?v=2'), _loadScript('ichitai.js?v=2')]).then(() => {
+  return Promise.all([_loadScript('ichitai/data.js?v=3'), _loadScript('ichitai.js?v=3')]).then(() => {
     _ichitaiMounted = true;
     window.IchitaiApp.mount();
   }).catch(err => {
