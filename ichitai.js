@@ -35,6 +35,7 @@
   const partOf = (it, kind) => kind === 'ex' ? it.ex : it.en;
   // 種類・難易度・大学のくくりの絞り込みに合う問題か（難易度の印は演習題にしかない）
   function partOk(it, kind, type) {
+    if (!partOf(it, kind).q) return false;   // 例題の無い演習題（数学C の総合問題 7〜20）
     if (type === 'ex' && kind !== 'ex') return false;
     if (type === 'en' && kind !== 'en') return false;
     if (st.lv && (kind !== 'en' || lvLetters(it.en.lv).indexOf(st.lv) < 0)) return false;
