@@ -127,8 +127,13 @@
 
   function renderBar() {
     const n = st.sel.length;
+    // すべて選択：いま表示している問題（本・単元・例題/演習題・検索で絞ったもの）に一気にチェックを入れる
+    const vis = visibleEntries().map(e => key(e.b.id, e.kind, e.it.f));
+    const allOn = vis.length > 0 && vis.every(k => st.sel.indexOf(k) >= 0);
     document.getElementById('ich-bar').innerHTML =
       '<button class="ich-btn warm" data-ich="rnd-open">🎲 ランダムセットを作る</button>' +
+      (vis.length ? '<button class="ich-btn sub" data-ich="sel-all" data-v="' + (allOn ? 'off' : 'on') + '">' +
+        (allOn ? '☐ 表示中のチェックを外す' : '☑ すべて選択（' + vis.length + '問）') + '</button>' : '') +
       '<button class="ich-btn" data-ich="sel-pdf" data-v="q"' + (n ? '' : ' disabled') + '>🖨 選んだ問題' + (n ? '（' + n + '）' : '') + 'の問題PDF</button>' +
       '<button class="ich-btn sub" data-ich="sel-pdf" data-v="a"' + (n ? '' : ' disabled') + '>📖 解答PDF</button>' +
       (n ? '<button class="ich-btn sub" data-ich="sel-clear">選んだのを外す</button>' : '') +
@@ -199,6 +204,7 @@
       });
     });
     document.getElementById('ich-list').innerHTML = any ? h : '<div class="ich-empty">当てはまる問題がありません。</div>';
+    renderBar();   // 「すべて選択」は表示中の問題で決まるので、一覧が変わったら作り直す
   }
 
   function rePart(k) {
@@ -454,6 +460,11 @@
       if (e.length) pdfFor(e, 'q', (e[0].kind === 'ex' ? '例題' : '演習題') + e[0].it.no);
     } else if (a === 'sel-pdf') {
       pdfFor(entriesFromKeys(st.sel), v, '選んだ問題');
+    } else if (a === 'sel-all') {
+      const ks = visibleEntries().map(e => key(e.b.id, e.kind, e.it.f));
+      if (v === 'on') ks.forEach(k => { if (st.sel.indexOf(k) < 0) st.sel.push(k); });
+      else st.sel = st.sel.filter(k => ks.indexOf(k) < 0);
+      save(); renderList();
     } else if (a === 'sel-clear') {
       st.sel = []; save(); renderBar(); renderList();
     } else if (a === 'view-pdf') {
