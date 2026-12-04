@@ -2669,10 +2669,14 @@ function _buildDaigakuSubjects() {
 // 分野ボタンは「今表示されている教科」に実在する分野だけを並べる。
 // 全教科ぶんを一度に並べると数十個になり、しかも教科をまたいだ分野が
 // 隣り合って意味をなさない（三重公立入試DBの学科ボタンと同じ考え方）。
+const DG_TOPIC_FILTER_OFF = true;
 function _buildDaigakuTopics() {
   const container = document.getElementById('dg-topic-container');
   const row       = document.getElementById('dg-topic-row');
   container.querySelectorAll('.filter-btn:not(#dg-topic-all)').forEach(b => b.remove());
+  // ⚠ 2026-12-04 塾長「英語の分野だけがふわっと並んで使いにくい」→ 分野の絞り込みはいったん出さない。
+  // 大問ごとのタグ（各PDFの大問を読み取って付ける計画・TODO.md）ができたら作り直す。
+  if (DG_TOPIC_FILTER_OFF) { row.style.display = 'none'; dgFilter.topic = ''; return; }
 
   const pool   = dgFilter.subject ? daigakuEntries.filter(e => e.subject === dgFilter.subject) : daigakuEntries;
   const counts = new Map();
