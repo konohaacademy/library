@@ -126,6 +126,9 @@
 
     #card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
     .jhf-note { grid-column: 1/-1; font-size: .85rem; color: var(--text-sub); background: #fff3e0; border-radius: 10px; padding: 10px 12px; line-height: 1.6; }
+    .dg-tagrow { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dg-auto { font-size: .68rem; color: #8d6e63; background: #fbe9e7; border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: middle; }
+    .dg-fac { font-size: .76rem; color: var(--text-sub); line-height: 1.5; margin: -2px 0 6px; }
     .dgk { background: linear-gradient(135deg, #283593, #5C6BC0); color: #fff; border-radius: 16px; padding: 16px; margin: 0 0 18px; }
     .dgk .t { font-weight: 800; font-size: 1.05rem; }
     .dgk .s { font-size: .82rem; opacity: .92; line-height: 1.6; margin-top: 4px; }
@@ -873,12 +876,18 @@
         <button class="filter-btn active" style="--active-color:#00695c" onclick="setDgFilter('topic','')" id="dg-topic-all" data-value="">全分野</button>
       </div>
     </div>
+    <!-- 大学のタグ（区分・大学群・難易度・地域）。値は過去問アーカイブ「大学過去問」I〜L・N列（tools/daigaku/tag_daigaku.py）。
+         ボタンはデータにある値だけ作る（_buildDaigakuTags）。 -->
+    <div class="filter-row"><span class="filter-label">区分</span><div id="dg-cat-container" class="dg-tagrow"></div></div>
+    <div class="filter-row"><span class="filter-label">大学群</span><div id="dg-group-container" class="dg-tagrow"></div></div>
+    <div class="filter-row"><span class="filter-label">難易度</span><div id="dg-star-container" class="dg-tagrow"></div></div>
+    <div class="filter-row"><span class="filter-label">地域</span><div id="dg-area-container" class="dg-tagrow"></div></div>
     <div class="filter-row">
       <span class="filter-label">年度</span>
       <select id="dg-year-select" onchange="setDgFilter('year',this.value)" class="count-select">
         <option value="">全年度</option>
       </select>
-      <input type="text" class="search-input" id="dg-keyword-input" placeholder="大学名で検索..." oninput="setDgFilter('keyword',this.value)" style="margin-left:8px">
+      <input type="text" class="search-input" id="dg-keyword-input" placeholder="大学名・学部で検索..." oninput="setDgFilter('keyword',this.value)" style="margin-left:8px">
       <label style="margin-left:8px;display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text-sub);cursor:pointer">
         <input type="checkbox" id="dg-expl-only" onchange="setDgFilter('explOnly',this.checked)">🤖 解説ありだけ
       </label>
@@ -1176,7 +1185,7 @@ let kakomonEntries = [], eikenEntries = [], daigakuEntries = [], moshiEntries = 
 let archiveSubTab  = 'kakomon';
 let kakFilter = { school: '', subject: '', grade: '', testType: '', year: '' };
 let eiFilter  = { level: '', year: '' };
-let dgFilter  = { subject: '', year: '', keyword: '', topic: '', explOnly: false };
+let dgFilter  = { subject: '', year: '', keyword: '', topic: '', explOnly: false, cat: '', group: '', star: '', area: '' };
 let msFilter  = { grade: '', subject: '', round: '', year: '' };
 
 // 三重公立高校入試データベース
@@ -2310,6 +2319,7 @@ const ARCHIVE_FETCHERS = {
     _buildDaigakuYears();
     _buildDaigakuSubjects();
     _buildDaigakuTopics();
+    _buildDaigakuTags();
   },
   moshi: async () => {
     moshiEntries = await _archiveData('moshi');
@@ -2696,6 +2706,39 @@ function _buildDaigakuTopics() {
   });
 }
 
+// 都道府県 → 地域（大学の所在地で絞る）
+const DG_AREA = { '北海道': '北海道・東北', '青森県': '北海道・東北', '岩手県': '北海道・東北', '宮城県': '北海道・東北', '秋田県': '北海道・東北', '山形県': '北海道・東北', '福島県': '北海道・東北',
+  '茨城県': '関東', '栃木県': '関東', '群馬県': '関東', '埼玉県': '関東', '千葉県': '関東', '東京都': '関東', '神奈川県': '関東',
+  '新潟県': '中部', '富山県': '中部', '石川県': '中部', '福井県': '中部', '山梨県': '中部', '長野県': '中部', '岐阜県': '東海', '静岡県': '東海', '愛知県': '東海', '三重県': '東海',
+  '滋賀県': '関西', '京都府': '関西', '大阪府': '関西', '兵庫県': '関西', '奈良県': '関西', '和歌山県': '関西' };
+function _dgArea(e) { return DG_AREA[e.prefecture] || (e.prefecture ? '中国・四国・九州' : ''); }
+const DG_AREA_ORDER  = ['東海', '関西', '関東', '北海道・東北', '中部', '中国・四国・九州'];
+const DG_GROUP_ORDER = ['旧帝大', '難関国公立', '地方国公立', '早慶上智', 'MARCH', '関関同立', '南愛名中', '産近甲龍', '摂神追桃', '日東駒専', '成成明学獨國武', '中堅私立', 'その他'];
+function _dgCat(e) { return e.category === '私立' ? '私立' : (e.category ? '国公立' : ''); }
+const DG_TAGS = {
+  cat:   { get: _dgCat,                                   order: ['国公立', '私立'],       color: '#283593', all: 'すべて' },
+  group: { get: e => e.group,                             order: DG_GROUP_ORDER,          color: '#37474f', all: 'すべて' },
+  star:  { get: e => e.difficulty ? String(e.difficulty) : '', order: ['1', '2', '3', '4', '5'], color: '#f57f17', all: 'すべて',
+           label: v => '★'.repeat(+v) },
+  area:  { get: _dgArea,                                  order: DG_AREA_ORDER,           color: '#00695c', all: 'すべて' },
+};
+/** タグのボタン（データにある値だけ・件数つき）。区分で絞ると大学群の候補も国公立／私立に寄る */
+function _buildDaigakuTags() {
+  for (const key of Object.keys(DG_TAGS)) {
+    const t = DG_TAGS[key], box = document.getElementById('dg-' + key + '-container');
+    if (!box) continue;
+    let pool = daigakuEntries;
+    if (key === 'group' && dgFilter.cat) pool = pool.filter(e => _dgCat(e) === dgFilter.cat);
+    const n = new Map();
+    pool.forEach(e => { const v = t.get(e); if (v) n.set(v, (n.get(v) || 0) + 1); });
+    if (dgFilter[key] && !n.has(dgFilter[key])) dgFilter[key] = '';
+    const vals = [...n.keys()].sort((a, b) => (t.order.indexOf(a) + 1 || 99) - (t.order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    box.innerHTML = [''].concat(vals).map(v => `<button class="filter-btn${(dgFilter[key] || '') === v ? ' active' : ''}" style="--active-color:${t.color}"` +
+      ` onclick="setDgFilter('${key}','${_jsq(v)}')">${v ? escHtml(t.label ? t.label(v) : v) + ' (' + n.get(v) + ')' : t.all}</button>`).join('');
+    box.parentElement.style.display = vals.length ? '' : 'none';
+  }
+}
+
 function setDgFilter(key, val) {
   dgFilter[key] = val;
   if (key === 'subject') {
@@ -2705,6 +2748,7 @@ function setDgFilter(key, val) {
     });
     _buildDaigakuTopics();   // 教科が変わったら分野ボタンを作り直す
   }
+  if (DG_TAGS[key]) _buildDaigakuTags();
   if (key === 'topic') {
     document.querySelectorAll('#dg-topic-container .filter-btn').forEach(b => {
       b.classList.toggle('active', (b.dataset.value || '') === val);
@@ -2794,12 +2838,14 @@ function renderDaigakuCards() {
   if (dgFilter.year)     f = f.filter(e => e.year    === dgFilter.year);
   if (dgFilter.topic)    f = f.filter(e => (e.topics || []).includes(dgFilter.topic));
   if (dgFilter.explOnly) f = f.filter(e => e.hasExplanation);
+  for (const key of Object.keys(DG_TAGS)) if (dgFilter[key]) f = f.filter(e => DG_TAGS[key].get(e) === dgFilter[key]);
   if (dgFilter.keyword) {
     const kw = dgFilter.keyword.toLowerCase();
     // 「関西大学」で検索したときに「関西大学2」「関西大学3」も拾えるよう、
     // 表示名と正規化名（universityKey）の両方を見る
     f = f.filter(e => e.university.toLowerCase().includes(kw)
-                   || (e.universityKey || '').toLowerCase().includes(kw));
+                   || (e.universityKey || '').toLowerCase().includes(kw)
+                   || (e.faculties || []).some(x => x.toLowerCase().includes(kw)));
   }
   f.sort((a, b) => b.year.localeCompare(a.year) || a.university.localeCompare(b.university));
   if (!f.length) {
@@ -2820,7 +2866,8 @@ function renderDaigakuCards() {
       ${e.prefecture ? `<span class="badge" style="background:#e0f2f1;color:#00695c">${escHtml(e.prefecture)}</span>` : ''}
     </div>
     ${e.problemUrl ? `<img class="card-thumb" src="${_driveThumb(e.problemUrl)}" loading="lazy" onerror="this.style.display='none'">` : ''}
-    <div class="card-unit"${e.faculties && e.faculties.length ? ` title="学部: ${escAttr(e.faculties.join(' / '))}"` : ''}>${e.university}${e.difficulty ? ' ' + _starRatingHtml(e.difficulty) : ''}</div>
+    <div class="card-unit">${e.university}${e.difficulty ? ' ' + _starRatingHtml(e.difficulty) + (e.difficultyAuto ? '<span class="dg-auto" title="大学全体の偏差値からの目安（学部でちがいます）">目安</span>' : '') : ''}</div>
+    ${e.faculties && e.faculties.length ? `<div class="dg-fac">${e.faculties.map(escHtml).join('・')}</div>` : ''}
     ${_daigakuTopicsHtml(e)}
     ${_dgExamHtml(e)}
     <div class="card-actions">
