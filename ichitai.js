@@ -360,11 +360,11 @@
       if (typeof ensurePdfLib === 'function') await ensurePdfLib();
       try { await document.fonts.load('bold 30px "Noto Sans JP"'); } catch (e) {}
       const pages = [];
-      let cv, ctx, y;
+      let cv, ctx, y, pageTop;
       const newPage = () => {
         cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
         ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH);
-        pages.push(cv); y = M;
+        pages.push(cv); y = M; pageTop = M;
       };
       newPage();
       // 1ページ目の頭：題と日付・名前の欄
@@ -378,6 +378,7 @@
       y += 62;
       ctx.fillRect(M, y, CW, 3);
       y += 26;
+      pageTop = y;
       // 置き場：本の1段ぶんの幅の画像（演習題の解答など）は2段に流し、幅の広いものは1段で置く
       const GAP = 44, COLW = Math.floor((CW - GAP) / 2);
       let col = -1;            // -1＝1段の流れ、0/1＝2段の左右
@@ -403,11 +404,18 @@
           toWide();
           boxW = CW;
         }
-        const sc = Math.min(1, boxW / im.width);
+        // 問題は途中で切らない：1ページ（1段）に入らない高さなら縮めて入れる。
+        // 解答は長いものがあるので、6割より小さくなるときだけ白い行で切って続ける
+        const HEAD_H = 46, FULL = PH - 2 * M - HEAD_H;
+        let sc = Math.min(1, boxW / im.width);
+        if (im.height * sc > FULL) {
+          const s2 = FULL / im.height;
+          if (part === 'q' || s2 >= sc * 0.6) sc = s2;
+        }
         const w = Math.round(im.width * sc), h = Math.round(im.height * sc);
         const head = '【' + (i + 1) + '】' + (narrow ? '' : ' ' + e.b.name + '・') + (narrow ? '' : e.c.name + '　') + (isEx ? '例題' : '演習題') + e.it.no + '　' + fullTitle(e.it) + (part === 'a' && !narrow ? '　の' + (isEx ? '考え方と解答' : '解答') : '');
-        // 見出し＋少なくとも少しの絵が入らなければ次へ
-        if (y + 50 + Math.min(h, 220) > PH - M) nextSlot();
+        // 見出しと絵がまるごと入らなければ、入る段（右の段・次のページ）へ送る
+        for (let g = 0; g < 3 && y + HEAD_H + Math.min(h, FULL) > PH - M && y > pageTop; g++) nextSlot();
         ctx.fillStyle = '#1a237e';
         ctx.font = 'bold ' + (narrow ? 24 : 28) + 'px ' + FONT;
         let hd = head;
@@ -436,7 +444,7 @@
           ctx.drawImage(off, 0, sy, w, take, xx, y, w, take);
           y += take;
           sy += take;
-          if (sy < h) nextSlot();
+          if (sy < h) { nextSlot(); if (window.__ichTest) (window.__ichCuts = window.__ichCuts || []).push(i + 1); }
         }
         y += part === 'q' ? 60 : 40;
         if (col >= 0) colBot[col] = y;
