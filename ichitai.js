@@ -8,13 +8,15 @@
   'use strict';
   const BASE = 'ichitai/';
   const LS = 'ichitai.v1';
-  const st = { book: null, chap: '', type: 'all', lv: '', grp: '', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], bks: [], type: 'both', n: 6 }, pdf: null };
+  const st = { book: null, chap: '', type: 'all', lv: '', grp: '', q: '', open: {}, sel: [], rnd: null, rndCfg: { chaps: [], bks: [], type: 'both', n: 6 }, pdf: null, paper: 'B5' };
 
+  // 用紙の大きさ（2026-12-05・塾長「ノートに貼るので B5 を選べるように」）。ふつうのノートは B5
+  const PAPERS = { B5: { mm: [182, 257], name: 'B5（ノート）' }, A4: { mm: [210, 297], name: 'A4' }, A5: { mm: [148, 210], name: 'A5（ノート半分）' } };
   function load() {
-    try { const v = JSON.parse(localStorage.getItem(LS) || '{}'); if (v.sel) st.sel = v.sel; if (v.book) st.book = v.book; if (v.rndCfg) st.rndCfg = Object.assign(st.rndCfg, v.rndCfg); } catch (e) {}
+    try { const v = JSON.parse(localStorage.getItem(LS) || '{}'); if (v.sel) st.sel = v.sel; if (v.book) st.book = v.book; if (v.rndCfg) st.rndCfg = Object.assign(st.rndCfg, v.rndCfg); if (PAPERS[v.paper]) st.paper = v.paper; } catch (e) {}
   }
   function save() {
-    try { localStorage.setItem(LS, JSON.stringify({ sel: st.sel, book: st.book, rndCfg: st.rndCfg })); } catch (e) {}
+    try { localStorage.setItem(LS, JSON.stringify({ sel: st.sel, book: st.book, rndCfg: st.rndCfg, paper: st.paper })); } catch (e) {}
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
@@ -181,7 +183,13 @@
       '<button class="ich-btn" data-ich="sel-pdf" data-v="q"' + (n ? '' : ' disabled') + '>🖨 選んだ問題' + (n ? '（' + n + '）' : '') + 'の問題PDF</button>' +
       '<button class="ich-btn sub" data-ich="sel-pdf" data-v="a"' + (n ? '' : ' disabled') + '>📖 解答PDF</button>' +
       (n ? '<button class="ich-btn sub" data-ich="sel-clear">選んだのを外す</button>' : '') +
-      '<button class="ich-btn sub" data-ich="view-pdf" data-v="q">🖨 いま表示している問題を全部PDFに</button>';
+      '<button class="ich-btn sub" data-ich="view-pdf" data-v="q">🖨 いま表示している問題を全部PDFに</button>' +
+      paperRow();
+  }
+  function paperRow() {
+    return '<div class="ich-row" style="width:100%"><span class="ich-lab">用紙</span>' + Object.keys(PAPERS).map(k =>
+      '<button class="ich-chip' + (st.paper === k ? ' on' : '') + '" data-ich="paper" data-v="' + k + '">' + PAPERS[k].name + '</button>').join('') +
+      '<span class="ich-lab" style="min-width:0">' + (st.paper === 'B5' ? '（B5の紙に印刷。余白を切るとB5ノートに貼れます）' : st.paper === 'A5' ? '（A5の紙に印刷。B5ノートの半分の大きさ）' : '') + '</span></div>';
   }
 
   function itemMatches(c, it, q) {
@@ -278,7 +286,7 @@
     if (st.rnd && st.rnd.length) {
       h += '<ol class="ich-list">' + st.rnd.map((e, i) => '<li><b>' + (i + 1) + '</b><span>' + (all ? esc(e.b.name) + '・' : '') + esc(e.c.name) + '　' + (e.kind === 'ex' ? '例題' : '演習題') + e.it.no + '　' + esc(fullTitle(e.it)) + '</span></li>').join('') + '</ol>' +
         '<div class="ich-row"><button class="ich-btn" data-ich="rnd-pdf" data-v="q">🖨 問題PDF</button><button class="ich-btn sub" data-ich="rnd-pdf" data-v="a">📖 解答PDF</button>' +
-        '<button class="ich-btn sub" data-ich="rnd-pick">この問題を「選んだ問題」に入れる</button></div>';
+        '<button class="ich-btn sub" data-ich="rnd-pick">この問題を「選んだ問題」に入れる</button></div>' + paperRow();
     }
     h += '</div>';
     document.getElementById('ich-extra').innerHTML = h + pdfBox();
@@ -343,8 +351,9 @@
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('画像を読めません：' + src)); im.src = src; });
   }
 
-  // 1枚の A4（200dpi）に、上から詰めて並べる。はみ出す画像は白い行で切って次のページへ
-  const PW = 1654, PH = 2339, M = 95, CW = PW - M * 2;
+  // 1枚の紙（200dpi・A4／B5／A5）に、上から詰めて並べる。はみ出す画像は白い行で切って次のページへ
+  let PW = 1654, PH = 2339, CW = PW - 95 * 2;
+  const M = 95;   // 余白 約12mm
   const FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
 
   function whiteRow(data, w, y) {
@@ -354,6 +363,9 @@
   }
 
   async function buildPdf(entries, part, label, fileName) {
+    const paper = PAPERS[st.paper] || PAPERS.B5;
+    PW = Math.round(paper.mm[0] / 25.4 * 200); PH = Math.round(paper.mm[1] / 25.4 * 200); CW = PW - M * 2;
+    const PTW = paper.mm[0] / 25.4 * 72, PTH = paper.mm[1] / 25.4 * 72;
     st.pdf = { busy: true, pct: 0 };
     showPdf();
     try {
@@ -457,7 +469,7 @@
         const g = c.getContext('2d');
         g.fillStyle = '#90a4ae'; g.font = '22px ' + FONT;
         const t = (i + 1) + ' / ' + pages.length;
-        g.fillText(t, PW / 2 - g.measureText(t).width / 2, PH - 40);
+        g.fillText(t, M, PH - 40);   // 左に置く（A5 だと真ん中では出典の文字と重なる）
         const s = '『1対1対応の演習』（東京出版）より・このはライブラリ';
         g.fillText(s, PW - M - g.measureText(s).width, PH - 40);
       });
@@ -468,14 +480,14 @@
         st.pdf.pct = 0.9 + 0.1 * i / pages.length; showPdf();
         const url = pages[i].toDataURL('image/png');
         const png = await pdf.embedPng(url);
-        const pg = pdf.addPage([595.28, 841.89]);
-        pg.drawImage(png, { x: 0, y: 0, width: 595.28, height: 841.89 });
+        const pg = pdf.addPage([PTW, PTH]);
+        pg.drawImage(png, { x: 0, y: 0, width: PTW, height: PTH });
       }
       pdf.setTitle(label);
       const bytes = await pdf.save();
       if (st.pdf && st.pdf.url) { try { URL.revokeObjectURL(st.pdf.url); } catch (e) {} }
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      st.pdf = { url, name: fileName, label, pages: pages.length };
+      st.pdf = { url, name: fileName, label: label + '・' + st.paper, pages: pages.length };
     } catch (err) {
       st.pdf = { err: (err && err.message) || String(err) };
     }
@@ -489,7 +501,7 @@
     const b = entries[0].b;
     const label = b.name + '　' + what + (part === 'q' ? '　問題' : '　解答') + '（' + entries.length + '問）';
     const d = new Date();
-    const name = '1対1_' + b.name + '_' + what + '_' + (part === 'q' ? '問題' : '解答') + '_' + (d.getMonth() + 1) + d.getDate() + '.pdf';
+    const name = '1対1_' + b.name + '_' + what + '_' + (part === 'q' ? '問題' : '解答') + '_' + st.paper + '_' + (d.getMonth() + 1) + d.getDate() + '.pdf';
     if (!document.querySelector('#ich-extra .ich-panel') && !document.querySelector('#ich-extra .ich-pdf')) document.getElementById('ich-extra').innerHTML = '';
     buildPdf(entries, part, label, name);
   }
@@ -546,6 +558,7 @@
       save(); renderRnd();
     } else if (a === 'rnd-type') { st.rndCfg.type = v; save(); renderRnd(); }
     else if (a === 'rnd-n') { st.rndCfg.n = Number(v); save(); renderRnd(); }
+    else if (a === 'paper') { if (PAPERS[v]) { st.paper = v; save(); renderBar(); if (document.querySelector('#ich-extra .ich-panel')) renderRnd(); } }
     else if (a === 'rnd-make') { makeRandom(); st.pdf = null; renderRnd(); }
     else if (a === 'rnd-pdf') { if (st.rnd) pdfFor(st.rnd, v, 'ランダムセット'); }
     else if (a === 'rnd-pick') {
