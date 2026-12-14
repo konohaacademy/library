@@ -142,7 +142,7 @@
     let h = '<div class="zl-head"><h2>📐 全レベル問題集 数学</h2>' +
       '<p>問題だけを見て解き、解き終わったら「解答・解説を見る」を押します。章・科目（数Ⅰ〜数C）・大学で絞り込めます。' +
       'チェックを付けた問題や「ランダムセット」を、印刷用のPDFにできます（問題のPDFと解答のPDFは別々）。</p>';
-    if (books().length > 1) h += '<div class="zl-row"><span class="zl-lab">レベル</span>' + books().map(x =>
+    if (books().length > 1) h += '<div class="zl-row"><span class="zl-lab">冊</span>' + books().map(x =>
       '<button class="zl-chip' + (x.id === b.id ? ' on' : '') + '" data-zl="book" data-v="' + esc(x.id) + '">' + esc(x.name) + '</button>').join('') + '</div>';
     h += '<div class="zl-row"><span class="zl-lab">章</span><button class="zl-chip' + (!st.chap ? ' on' : '') + '" data-zl="chap" data-v="">すべて</button>' +
       b.chapters.map(c => '<button class="zl-chip' + (st.chap === c.name ? ' on' : '') + '" data-zl="chap" data-v="' + esc(c.name) + '">' + esc(chapShort(c)) +

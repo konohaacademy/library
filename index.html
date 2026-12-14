@@ -1295,7 +1295,7 @@ function initPolaris() {
 let _zenlevelMounted = false;
 function initZenlevel() {
   if (_zenlevelMounted) return null;
-  return Promise.all([_loadScript('zenlevel/data.js?v=1'), _loadScript('zenlevel.js?v=1')]).then(() => {
+  return Promise.all([_loadScript('zenlevel/data.js?v=2'), _loadScript('zenlevel.js?v=2')]).then(() => {
     _zenlevelMounted = true;
     window.ZenlevelApp.mount();
   }).catch(err => {
