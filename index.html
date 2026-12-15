@@ -1287,7 +1287,7 @@ function _loadScript(src) {
 let _polarisMounted = false;
 function initPolaris() {
   if (_polarisMounted) return null;
-  return Promise.all([_loadScript('polaris/data.js?v=1'), _loadScript('polaris.js?v=1')]).then(() => {
+  return Promise.all([_loadScript('polaris/data.js?v=1'), _loadScript('polaris.js?v=2')]).then(() => {
     _polarisMounted = true;
     window.PolarisApp.mount();
   }).catch(err => {
@@ -1299,7 +1299,7 @@ function initPolaris() {
 let _zenchemMounted = false;
 function initZenchem() {
   if (_zenchemMounted) return null;
-  return Promise.all([_loadScript('zenchem/data.js?v=1'), _loadScript('zenchem.js?v=1')]).then(() => {
+  return Promise.all([_loadScript('zenchem/data.js?v=1'), _loadScript('zenchem.js?v=2')]).then(() => {
     _zenchemMounted = true;
     window.ZenchemApp.mount();
   }).catch(err => {
@@ -1311,7 +1311,7 @@ function initZenchem() {
 let _zenlevelMounted = false;
 function initZenlevel() {
   if (_zenlevelMounted) return null;
-  return Promise.all([_loadScript('zenlevel/data.js?v=2'), _loadScript('zenlevel.js?v=2')]).then(() => {
+  return Promise.all([_loadScript('zenlevel/data.js?v=2'), _loadScript('zenlevel.js?v=3')]).then(() => {
     _zenlevelMounted = true;
     window.ZenlevelApp.mount();
   }).catch(err => {
@@ -1323,7 +1323,7 @@ function initZenlevel() {
 let _ichitaiMounted = false;
 function initIchitai() {
   if (_ichitaiMounted) return null;
-  return Promise.all([_loadScript('ichitai/data.js?v=7'), _loadScript('ichitai.js?v=9')]).then(() => {
+  return Promise.all([_loadScript('ichitai/data.js?v=7'), _loadScript('ichitai.js?v=10')]).then(() => {
     _ichitaiMounted = true;
     window.IchitaiApp.mount();
   }).catch(err => {

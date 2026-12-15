@@ -60,7 +60,7 @@
     const s = document.createElement('style');
     s.id = 'ich-css';
     s.textContent = `
-#ich-root{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+#ich-root{overflow-anchor:none;max-width:980px;margin:0 auto;padding:16px 16px 60px}
 .ich-head{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:14px 16px;margin-bottom:12px}
 .ich-head h2{font-size:1.1rem;color:#1565C0;margin-bottom:4px}
 .ich-head p{font-size:.82rem;color:#4a5568;line-height:1.6}
@@ -253,6 +253,15 @@
     }));
     document.getElementById('ich-list').innerHTML = any ? h : '<div class="ich-empty">当てはまる問題がありません。</div>';
     renderBar();   // 「すべて選択」は表示中の問題で決まるので、一覧が変わったら作り直す
+  }
+
+  // 解答などを開け閉めしたとき、押したボタンを画面の同じ位置に残す（カードを描き直すとブラウザがページを下へずらすため）
+  function keepPlace(btn, fn) {
+    const sel = '[data-ich="tg"][data-v="' + btn.getAttribute('data-v') + '"][data-p="' + btn.getAttribute('data-p') + '"]';
+    const top = btn.getBoundingClientRect().top;
+    fn();
+    const nb = document.querySelector(sel);
+    if (nb) window.scrollBy(0, nb.getBoundingClientRect().top - top);
   }
 
   function rePart(k) {
@@ -528,7 +537,7 @@
       const p = t.getAttribute('data-p');
       st.open[v] = st.open[v] || {};
       st.open[v][p] = !st.open[v][p];
-      rePart(v);
+      keepPlace(t, () => rePart(v));
     } else if (a === 'one-pdf') {
       const e = entriesFromKeys([v]);
       if (e.length) pdfFor(e, 'q', (e[0].kind === 'ex' ? '例題' : '演習題') + e[0].it.no);

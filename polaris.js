@@ -55,7 +55,7 @@
     const s = document.createElement('style');
     s.id = 'pol-css';
     s.textContent = `
-#pol-root{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+#pol-root{overflow-anchor:none;max-width:980px;margin:0 auto;padding:16px 16px 60px}
 .pol-head{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:14px 16px;margin-bottom:12px}
 .pol-head h2{font-size:1.1rem;color:#c2185b;margin-bottom:4px}
 .pol-head p{font-size:.82rem;color:#4a5568;line-height:1.6}
@@ -243,6 +243,15 @@
     for (const c of b.chapters) for (const u of c.units) for (const it of u.items) if (it.k === ik) return { b, c, u, it };
     return null;
   }
+  // 解答などを開け閉めしたとき、押したボタンを画面の同じ位置に残す（カードを描き直すとブラウザがページを下へずらすため）
+  function keepPlace(btn, fn) {
+    const sel = '[data-pol="tg"][data-v="' + btn.getAttribute('data-v') + '"][data-p="' + btn.getAttribute('data-p') + '"]';
+    const top = btn.getBoundingClientRect().top;
+    fn();
+    const nb = document.querySelector(sel);
+    if (nb) window.scrollBy(0, nb.getBoundingClientRect().top - top);
+  }
+
   function reCard(k) {
     const e = find(k);
     const el = document.getElementById('pol-' + k.replace(/:/g, '-'));
@@ -472,7 +481,7 @@
       const p = t.getAttribute('data-p');
       st.open[v] = st.open[v] || {};
       st.open[v][p] = !st.open[v][p];
-      reCard(v);
+      keepPlace(t, () => reCard(v));
     } else if (a === 'one-pdf') {
       const e = entriesFromKeys([v]);
       if (e.length) pdfFor(e, 'q', label(e[0].c, e[0].u, e[0].it).replace(/　/g, ''));
