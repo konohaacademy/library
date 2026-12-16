@@ -598,6 +598,7 @@
   <button class="tab-btn" onclick="switchTab('daigaku')">🎓 大学入試過去問</button>
   <button class="tab-btn" onclick="switchTab('ichitai')">📘 1対1対応の演習</button>
   <button class="tab-btn" onclick="switchTab('polaris')">📗 英文法ポラリス</button>
+  <button class="tab-btn" onclick="switchTab('mie')">🏫 三重県公立入試</button>
   <button class="tab-btn" onclick="switchTab('zenlevel')">📐 全レベル数学</button>
   <button class="tab-btn" onclick="switchTab('zenchem')">🧪 全レベル化学</button>
   <button class="tab-btn" onclick="switchTab('moshi')">📝 三重県模試過去問</button>
@@ -906,6 +907,8 @@
 <!-- ========== 三重県模試過去問タブ ========== -->
 <!-- ========== 1対1対応の演習（ichitai.js・ichitai/）========== -->
 <div class="tab-panel" id="tab-ichitai"><div id="ich-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
+<!-- ========== 三重県公立入試 過去問（mie.js・mie/）========== -->
+<div class="tab-panel" id="tab-mie"><div id="mie-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
 <!-- ========== 英文法ポラリス ファイナル演習（polaris.js・polaris/）========== -->
 <div class="tab-panel" id="tab-polaris"><div id="pol-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
 <!-- ========== 全レベル問題集 数学（zenlevel.js・zenlevel/）========== -->
@@ -1221,7 +1224,7 @@ const ARCHIVE_CONFIG = {
 // ====================================================
 //  TAB NAVIGATION
 // ====================================================
-const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','ichitai','polaris','zenlevel','zenchem','moshi','koritsu','builder','manager'];
+const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','ichitai','polaris','mie','zenlevel','zenchem','moshi','koritsu','builder','manager'];
 
 function switchTab(tab, updateHash = true) {
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', TAB_ORDER[i] === tab));
@@ -1234,6 +1237,7 @@ function switchTab(tab, updateHash = true) {
   if (tab === 'video')   loading = initVideo();
   if (tab === 'ichitai') loading = initIchitai();
   if (tab === 'polaris') loading = initPolaris();
+  if (tab === 'mie') loading = initMie();
   if (tab === 'zenlevel') loading = initZenlevel();
   if (tab === 'zenchem') loading = initZenchem();
 
@@ -1292,6 +1296,18 @@ function initPolaris() {
     window.PolarisApp.mount();
   }).catch(err => {
     const r = document.getElementById('pol-root');
+    if (r) r.innerHTML = '<div style="text-align:center;color:#c62828;padding:40px 0">読み込めませんでした。「↺ 更新」を押してください。</div>';
+  });
+}
+// 三重県公立入試の過去問：初めて開いたときに一覧（mie/data.js）と画面（mie.js）を読む
+let _mieMounted = false;
+function initMie() {
+  if (_mieMounted) return null;
+  return Promise.all([_loadScript('mie/data.js?v=1'), _loadScript('mie.js?v=1')]).then(() => {
+    _mieMounted = true;
+    window.MieApp.mount();
+  }).catch(err => {
+    const r = document.getElementById('mie-root');
     if (r) r.innerHTML = '<div style="text-align:center;color:#c62828;padding:40px 0">読み込めませんでした。「↺ 更新」を押してください。</div>';
   });
 }
