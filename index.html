@@ -1291,7 +1291,7 @@ function _loadScript(src) {
 let _polarisMounted = false;
 function initPolaris() {
   if (_polarisMounted) return null;
-  return Promise.all([_loadScript('polaris/data.js?v=2'), _loadScript('polaris.js?v=2')]).then(() => {
+  return Promise.all([_loadScript('polaris/data.js?v=3'), _loadScript('polaris.js?v=2')]).then(() => {
     _polarisMounted = true;
     window.PolarisApp.mount();
   }).catch(err => {
