@@ -208,7 +208,7 @@ function skqPaintSolve() {
       if (p.passage) h += '<div class="skq-pass">' + skqPass(p.passage) + '</div>';
       (p.questions || []).forEach(function (q) {
         var k = String(q.no);
-        h += '<div class="skq-q"><div class="st">(' + esc(q.no) + ') ' + esc(q.stem || '').replace('(   )', '(　　　)') + '</div><div class="skq-ch">' +
+        h += '<div class="skq-q"><div class="st">(' + esc(q.no) + ') ' + esc(q.stem || '').replace(/〔([^〔〕()]+)〕/g, '<u>$1</u>').replace('(   )', '(　　　)') + '</div><div class="skq-ch">' +
           q.choices.map(function (c, i) {
             return '<button data-q="' + esc(k) + '" data-c="' + (i + 1) + '" class="' + (skq.ans[k] === i + 1 ? 'on' : '') +
               '" onclick="skqPick(this)"><span>' + (i + 1) + '</span>' + esc(c) + '</button>';
