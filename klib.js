@@ -324,6 +324,7 @@ function skqPaintResult() {
         }).join('') + '</div>';
       }
       if (x.point) h += '<div class="skq-pt">💡 ' + (isMa ? skqMath(x.point) : esc(x.point)) + '</div>';
+      if (x.books) h += '<div class="skq-pt">📘 ' + esc(x.books) + '</div>';
       h += '</div>';
     });
     h += '</div>';
@@ -425,6 +426,26 @@ function klibHtml(r) {
       (r.freqNote ? '<p style="margin:8px 0 0">' + P(r.freqNote) + '</p>' : '') +
       '<details><summary>論点の中身をぜんぶ見る</summary>' + r.freq.map(function (f) {
         return '<div class="klib-ex"><b>' + P(f.name) + '</b>：' + f.ex.map(P).join(' ／ ') + '</div>';
+      }).join('') + '</details>');
+  }
+  // 語彙・熟語の設問がターゲットのどの単語帳で取れるか（2026-12-17・塾長）
+  if (r.vocab) {
+    var vbar = function (c) {
+      return c.steps.map(function (x) {
+        var pct = c.n ? Math.round(x.n / c.n * 100) : 0;
+        return '<div class="klib-bar"><span class="nm">' + P(x.name) + '</span><span class="tr"><span class="fl" style="display:block;width:' +
+          pct + '%"></span></span><span class="v">' + pct + '%（' + x.n + '/' + c.n + '）</span></div>';
+      }).join('');
+    };
+    h += sec('📘 語彙・熟語の設問は、どの単語帳まで仕上げれば取れるか',
+      '<p style="margin:0 0 6px">単語の意味・熟語の意味を問う設問の「下線の語」と「正解」が、ターゲット1400・1900・英熟語ターゲット1000 に載っているかを数えた（上から足していったときに、何%の語をカバーできるか）。</p>' +
+      '<b>単語（' + r.vocab.words.n + '語）</b>' + vbar(r.vocab.words) +
+      '<b style="display:block;margin-top:8px">熟語（' + r.vocab.phrases.n + '個）</b>' + vbar(r.vocab.phrases) +
+      (r.vocabNote ? '<p style="margin:8px 0 0">' + P(r.vocabNote) + '</p>' : '') +
+      '<details><summary>設問ごとに見る（語 → 単語帳と番号）</summary>' + r.vocab.items.map(function (it) {
+        return '<div class="klib-ex">' + P(it.y) + '〔' + P(it.part) + '〕(' + P(it.no) + ') ' + it.ws.map(function (x) {
+          return '<b>' + P(x.w) + '</b> → ' + P(x.b);
+        }).join(' ／ ') + '</div>';
       }).join('') + '</details>');
   }
   (r.sub || []).forEach(function (s) {
