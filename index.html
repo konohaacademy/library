@@ -1303,7 +1303,7 @@ function initPolaris() {
 let _mieMounted = false;
 function initMie() {
   if (_mieMounted) return null;
-  return Promise.all([_loadScript('mie/data.js?v=1'), _loadScript('mie.js?v=1')]).then(() => {
+  return Promise.all([_loadScript('mie/data.js?v=2'), _loadScript('mie.js?v=1')]).then(() => {
     _mieMounted = true;
     window.MieApp.mount();
   }).catch(err => {
