@@ -598,6 +598,7 @@
   <button class="tab-btn" onclick="switchTab('daigaku')">🎓 大学入試過去問</button>
   <button class="tab-btn" onclick="switchTab('ichitai')">📘 1対1対応の演習</button>
   <button class="tab-btn" onclick="switchTab('polaris')">📗 英文法ポラリス</button>
+  <button class="tab-btn" onclick="switchTab('eisakubun')">✍️ 基礎英作文</button>
   <button class="tab-btn" onclick="switchTab('mie')">🏫 三重県公立入試</button>
   <button class="tab-btn" onclick="switchTab('zenlevel')">📐 全レベル数学</button>
   <button class="tab-btn" onclick="switchTab('zenchem')">🧪 全レベル化学</button>
@@ -911,6 +912,8 @@
 <div class="tab-panel" id="tab-mie"><div id="mie-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
 <!-- ========== 英文法ポラリス ファイナル演習（polaris.js・polaris/）========== -->
 <div class="tab-panel" id="tab-polaris"><div id="pol-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
+<!-- ========== 基礎英作文問題精講 暗唱用英文（eisakubun.js・eisakubun/）========== -->
+<div class="tab-panel" id="tab-eisakubun"><div id="esk-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
 <!-- ========== 全レベル問題集 数学（zenlevel.js・zenlevel/）========== -->
 <div class="tab-panel" id="tab-zenlevel"><div id="zl-root"><div style="text-align:center;color:#718096;padding:40px 0">読み込んでいます…</div></div></div>
 <!-- ========== 全レベル問題集 化学（zenchem.js・zenchem/）========== -->
@@ -1224,7 +1227,7 @@ const ARCHIVE_CONFIG = {
 // ====================================================
 //  TAB NAVIGATION
 // ====================================================
-const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','ichitai','polaris','mie','zenlevel','zenchem','moshi','koritsu','builder','manager'];
+const TAB_ORDER = ['library','koukou','video','kakomon','eiken','daigaku','ichitai','polaris','eisakubun','mie','zenlevel','zenchem','moshi','koritsu','builder','manager'];
 
 function switchTab(tab, updateHash = true) {
   document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', TAB_ORDER[i] === tab));
@@ -1239,6 +1242,7 @@ function switchTab(tab, updateHash = true) {
   if (tab === 'polaris') loading = initPolaris();
   if (tab === 'mie') loading = initMie();
   if (tab === 'zenlevel') loading = initZenlevel();
+  if (tab === 'eisakubun') loading = initEisakubun();
   if (tab === 'zenchem') loading = initZenchem();
 
   // URLに残す。塾から「#video を開いて」と案内できるようにするため。
@@ -1299,6 +1303,18 @@ function initPolaris() {
     if (r) r.innerHTML = '<div style="text-align:center;color:#c62828;padding:40px 0">読み込めませんでした。「↺ 更新」を押してください。</div>';
   });
 }
+// 基礎英作文問題精講（暗唱用英文）：初めて開いたときに一覧（eisakubun/data.js）と画面（eisakubun.js）を読む
+let _eisakuMounted = false;
+function initEisakubun() {
+  if (_eisakuMounted) return null;
+  return Promise.all([_loadScript('eisakubun/data.js?v=1'), _loadScript('eisakubun.js?v=1')]).then(() => {
+    _eisakuMounted = true;
+    window.EisakuApp.mount();
+  }).catch(err => {
+    const r = document.getElementById('esk-root');
+    if (r) r.innerHTML = '<div style="text-align:center;color:#c62828;padding:40px 0">読み込めませんでした。「↺ 更新」を押してください。</div>';
+  });
+}
 // 三重県公立入試の過去問：初めて開いたときに一覧（mie/data.js）と画面（mie.js）を読む
 let _mieMounted = false;
 function initMie() {
@@ -1327,7 +1343,7 @@ function initZenchem() {
 let _zenlevelMounted = false;
 function initZenlevel() {
   if (_zenlevelMounted) return null;
-  return Promise.all([_loadScript('zenlevel/data.js?v=2'), _loadScript('zenlevel.js?v=3')]).then(() => {
+  return Promise.all([_loadScript('zenlevel/data.js?v=3'), _loadScript('zenlevel.js?v=3')]).then(() => {
     _zenlevelMounted = true;
     window.ZenlevelApp.mount();
   }).catch(err => {
